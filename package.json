@@ -3,8 +3,15 @@
   "version": "0.1.0",
   "type": "module",
   "bin": {
-    "task-pool-mcp": "./src/index.ts"
+    "task-pool-mcp": "./bin/task-pool-mcp.js"
   },
+  "files": [
+    "bin/",
+    "src/",
+    "skills/",
+    ".env.example",
+    "README.md"
+  ],
   "scripts": {
     "start": "tsx src/index.ts",
     "build": "tsc"
@@ -13,11 +20,11 @@
     "@modelcontextprotocol/sdk": "^1.0.0",
     "@octokit/rest": "^21.0.0",
     "dotenv": "^16.0.0",
+    "tsx": "^4.0.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
-    "tsx": "^4.0.0",
     "typescript": "^5.0.0"
   }
 }
