@@ -32,7 +32,17 @@ export async function listTasks(input: ListTasksInput): Promise<Task[]> {
     assignee: assignee ?? undefined,
   });
 
-  const tasks: Task[] = issues.map((issue) => {
+  const taskIssues =
+    status === "all"
+      ? issues.filter((issue) => {
+          const issueLabels = Array.isArray(issue.labels)
+            ? issue.labels.map((l) => (typeof l === "string" ? l : l.name ?? ""))
+            : [];
+          return issueLabels.some((name) => name in LABEL_TO_STATUS);
+        })
+      : issues;
+
+  const tasks: Task[] = taskIssues.map((issue) => {
     const issueLabels = Array.isArray(issue.labels)
       ? issue.labels.map((l) => (typeof l === "string" ? l : l.name ?? ""))
       : [];
@@ -55,11 +65,5 @@ export async function listTasks(input: ListTasksInput): Promise<Task[]> {
     };
   });
 
-  // Filter out non-task issues when querying all issues
-  const filtered =
-    state === "all"
-      ? tasks.filter((t) => t.status in LABEL_TO_STATUS)
-      : tasks;
-
-  return filtered;
+  return tasks;
 }

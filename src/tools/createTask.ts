@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { octokit, owner, repo } from "../github.js";
-import { injectDependsOn, Priority, STATUS_LABELS } from "../models.js";
+import { injectDependsOn, STATUS_LABELS, type TaskStatus } from "../models.js";
 
 export const createTaskSchema = z.object({
   title: z.string().min(1),
@@ -35,7 +35,12 @@ export async function createTask(input: CreateTaskInput) {
     }
   }
 
-  const labels: string[] = [priority, allClosed ? STATUS_LABELS.available : STATUS_LABELS.blocked];
+  const status: TaskStatus = allClosed
+    ? assignee
+      ? "assigned"
+      : "available"
+    : "blocked";
+  const labels: string[] = [priority, STATUS_LABELS[status]];
 
   const body = injectDependsOn(description, depends_on);
 
@@ -51,6 +56,6 @@ export async function createTask(input: CreateTaskInput) {
   return {
     issue_number: issue.number,
     url: issue.html_url,
-    status: allClosed ? ("available" as const) : ("blocked" as const),
+    status,
   };
 }

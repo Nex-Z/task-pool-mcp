@@ -89,4 +89,4 @@ pending → available → assigned → in-progress → in-review → done
 - TypeScript (Node.js 18+)
 - `@modelcontextprotocol/sdk`
 - `@octokit/rest`
-- `tsx` 直接运行，无需编译
+- 开发环境使用 `tsx`，发布包运行编译后的 `dist`

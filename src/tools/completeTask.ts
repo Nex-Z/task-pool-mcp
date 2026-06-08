@@ -51,7 +51,13 @@ export async function completeTask(input: CompleteTaskInput) {
     for (const dep of deps) {
       try {
         const depIssue = await fetchIssue(dep);
-        if (depIssue.state !== "closed") {
+        const depLabels = Array.isArray(depIssue.labels)
+          ? depIssue.labels.map((l) => (typeof l === "string" ? l : l.name ?? ""))
+          : [];
+        if (
+          depIssue.state !== "closed" ||
+          !depLabels.includes(STATUS_LABELS.done)
+        ) {
           allClosed = false;
           break;
         }
@@ -65,9 +71,10 @@ export async function completeTask(input: CompleteTaskInput) {
       const biLabels = Array.isArray(bi.labels)
         ? bi.labels.map((l) => (typeof l === "string" ? l : l.name ?? ""))
         : [];
+      const unlockedStatus = bi.assignee ? STATUS_LABELS.assigned : STATUS_LABELS.available;
       const newBiLabels = biLabels
-        .filter((l) => l !== STATUS_LABELS.blocked)
-        .concat(STATUS_LABELS.available);
+        .filter((l) => !statusLabels.includes(l))
+        .concat(unlockedStatus);
       await updateIssueLabels(bi.number, newBiLabels);
       await addComment(
         bi.number,

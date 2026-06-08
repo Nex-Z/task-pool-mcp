@@ -1,5 +1,5 @@
 import { Octokit } from "@octokit/rest";
-import { LABEL_TO_STATUS, STATUS_LABELS, Task, TaskStatus } from "./models.js";
+import { LABEL_TO_STATUS, TaskStatus } from "./models.js";
 
 const token = process.env.GITHUB_TOKEN;
 const repoStr = process.env.GITHUB_REPO;
@@ -53,7 +53,7 @@ export async function listIssues(params?: {
     assignee: params?.assignee,
     per_page: 100,
   });
-  return issues;
+  return issues.filter((issue) => !issue.pull_request);
 }
 
 export async function updateIssueLabels(

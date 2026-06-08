@@ -4,11 +4,15 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const script = join(__dirname, "..", "src", "index.ts");
+const script = join(__dirname, "..", "dist", "index.js");
 
-const child = spawn("tsx", [script], {
+const child = spawn(process.execPath, [script], {
   stdio: "inherit",
-  shell: process.platform === "win32",
+});
+
+child.on("error", (err) => {
+  console.error("Failed to start task-pool-mcp:", err);
+  process.exit(1);
 });
 
 child.on("exit", (code) => {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { fetchIssue, updateIssueLabels, addComment, owner, repo, octokit } from "../github.js";
+import { fetchIssue, addComment, owner, repo, octokit } from "../github.js";
 import { STATUS_LABELS } from "../models.js";
 
 export const claimTaskSchema = z.object({
