@@ -1,25 +1,31 @@
 import { Octokit } from "@octokit/rest";
+import { getProjectConfig } from "./config.js";
 import { LABEL_TO_STATUS, TaskStatus } from "./models.js";
 
-const token = process.env.GITHUB_TOKEN;
-const repoStr = process.env.GITHUB_REPO;
+const octokitCache = new Map<string, Octokit>();
 
-if (!token || !repoStr) {
-  throw new Error(
-    "Missing GITHUB_TOKEN or GITHUB_REPO environment variable."
-  );
+export interface GithubContext {
+  project: string;
+  owner: string;
+  repo: string;
+  octokit: Octokit;
 }
 
-const [owner, repo] = repoStr.split("/");
-if (!owner || !repo) {
-  throw new Error(
-    `Invalid GITHUB_REPO format: "${repoStr}". Expected "owner/repo-name".`
-  );
+export function getGithubContext(project?: string): GithubContext {
+  const config = getProjectConfig(project);
+  const [owner, repo] = config.repo.split("/");
+  if (!owner || !repo) {
+    throw new Error(`Invalid repo for project ${config.key}: "${config.repo}". Expected "owner/repo".`);
+  }
+
+  let octokit = octokitCache.get(config.token);
+  if (!octokit) {
+    octokit = new Octokit({ auth: config.token });
+    octokitCache.set(config.token, octokit);
+  }
+
+  return { project: config.key, owner, repo, octokit };
 }
-
-export const octokit: Octokit = new Octokit({ auth: token });
-
-export { owner, repo };
 
 export function getTaskStatusFromLabels(labels: { name?: string }[]): TaskStatus {
   for (const label of labels) {
@@ -31,7 +37,8 @@ export function getTaskStatusFromLabels(labels: { name?: string }[]): TaskStatus
   return "pending";
 }
 
-export async function fetchIssue(issue_number: number) {
+export async function fetchIssue(issue_number: number, project?: string) {
+  const { octokit, owner, repo } = getGithubContext(project);
   const { data } = await octokit.rest.issues.get({
     owner,
     repo,
@@ -44,7 +51,9 @@ export async function listIssues(params?: {
   state?: "open" | "closed" | "all";
   labels?: string;
   assignee?: string;
+  project?: string;
 }) {
+  const { octokit, owner, repo } = getGithubContext(params?.project);
   const issues = await octokit.paginate(octokit.rest.issues.listForRepo, {
     owner,
     repo,
@@ -58,8 +67,10 @@ export async function listIssues(params?: {
 
 export async function updateIssueLabels(
   issue_number: number,
-  labels: string[]
+  labels: string[],
+  project?: string
 ) {
+  const { octokit, owner, repo } = getGithubContext(project);
   const { data } = await octokit.rest.issues.update({
     owner,
     repo,
@@ -69,7 +80,8 @@ export async function updateIssueLabels(
   return data;
 }
 
-export async function closeIssue(issue_number: number) {
+export async function closeIssue(issue_number: number, project?: string) {
+  const { octokit, owner, repo } = getGithubContext(project);
   const { data } = await octokit.rest.issues.update({
     owner,
     repo,
@@ -79,7 +91,12 @@ export async function closeIssue(issue_number: number) {
   return data;
 }
 
-export async function addComment(issue_number: number, body: string) {
+export async function addComment(
+  issue_number: number,
+  body: string,
+  project?: string
+) {
+  const { octokit, owner, repo } = getGithubContext(project);
   const { data } = await octokit.rest.issues.createComment({
     owner,
     repo,

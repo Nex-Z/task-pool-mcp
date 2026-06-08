@@ -1,8 +1,16 @@
 import { z } from "zod";
 import { listIssues } from "../github.js";
-import { parseDependsOn, Task, TaskStatus, STATUS_LABELS, LABEL_TO_STATUS } from "../models.js";
+import {
+  isTaskLeaseExpired,
+  LABEL_TO_STATUS,
+  parseTaskMetadata,
+  STATUS_LABELS,
+  Task,
+  TaskStatus,
+} from "../models.js";
 
 export const listTasksSchema = z.object({
+  project: z.string().min(1).optional(),
   status: z.enum([
     "available",
     "assigned",
@@ -12,13 +20,16 @@ export const listTasksSchema = z.object({
     "done",
     "all",
   ]).optional().default("all"),
+  assigned_to: z.string().min(1).nullable().optional(),
+  roles: z.array(z.string().min(1)).optional().default([]),
   assignee: z.string().nullable().optional(),
 });
 
 export type ListTasksInput = z.infer<typeof listTasksSchema>;
 
 export async function listTasks(input: ListTasksInput): Promise<Task[]> {
-  const { status, assignee } = input;
+  const { project, status, assignee, assigned_to, roles } = input;
+  const actorFilter = assigned_to ?? assignee ?? null;
 
   const labels =
     status === "all" ? undefined : STATUS_LABELS[status as TaskStatus];
@@ -29,7 +40,7 @@ export async function listTasks(input: ListTasksInput): Promise<Task[]> {
   const issues = await listIssues({
     state,
     labels,
-    assignee: assignee ?? undefined,
+    project,
   });
 
   const taskIssues =
@@ -50,6 +61,7 @@ export async function listTasks(input: ListTasksInput): Promise<Task[]> {
       issueLabels.find((name) => name in LABEL_TO_STATUS)
         ? LABEL_TO_STATUS[issueLabels.find((name) => name in LABEL_TO_STATUS)!]
         : ("pending" as TaskStatus);
+    const metadata = parseTaskMetadata(issue.body ?? "");
 
     return {
       issue_number: issue.number,
@@ -60,10 +72,30 @@ export async function listTasks(input: ListTasksInput): Promise<Task[]> {
         ["p0", "p1", "p2"].includes(l)
       ) as "p0" | "p1" | "p2") ?? "p2",
       assignee: issue.assignee?.login ?? null,
-      depends_on: parseDependsOn(issue.body ?? ""),
+      assigned_to: metadata.assigned_to ?? null,
+      required_roles: metadata.required_roles ?? [],
+      depends_on: metadata.depends_on,
+      claim_id: metadata.claim_id ?? null,
+      claimed_by: metadata.claimed_by ?? null,
+      claimed_at: metadata.claimed_at ?? null,
+      heartbeat_at: metadata.heartbeat_at ?? null,
+      lease_expires_at: metadata.lease_expires_at ?? null,
+      lease_expired: isTaskLeaseExpired(metadata),
       url: issue.html_url,
     };
   });
 
-  return tasks;
+  return tasks.filter((task) => {
+    if (actorFilter && task.assigned_to !== actorFilter && task.claimed_by !== actorFilter) {
+      return false;
+    }
+    if (
+      roles.length > 0 &&
+      task.required_roles.length > 0 &&
+      !task.required_roles.some((role) => roles.includes(role))
+    ) {
+      return false;
+    }
+    return true;
+  });
 }
